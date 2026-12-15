@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import { clearToken, readToken, saveToken } from "@/auth/session";
 import type {
   AnalyticsRequest,
   DemographicsResponse,
@@ -16,7 +17,6 @@ import type {
   Site,
 } from "@/types/api";
 
-const SESSION_STORAGE_KEY = "authToken";
 const LOGIN_PATH = "auth/login";
 
 const apiClient = axios.create({
@@ -26,25 +26,10 @@ const apiClient = axios.create({
   },
 });
 
-function saveSession(token: string): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(SESSION_STORAGE_KEY, token);
-}
-
-export function clearSession(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(SESSION_STORAGE_KEY);
-}
-
-function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(SESSION_STORAGE_KEY);
-}
-
 apiClient.interceptors.request.use((config) => {
   if (config.url === LOGIN_PATH) return config;
 
-  const token = getAuthToken();
+  const token = readToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -60,7 +45,7 @@ apiClient.interceptors.response.use(
       error.response?.status === 401 &&
       error.config?.url !== LOGIN_PATH
     ) {
-      clearSession();
+      clearToken();
 
       if (
         typeof window !== "undefined" &&
@@ -78,7 +63,7 @@ apiClient.interceptors.response.use(
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>(LOGIN_PATH, body);
-  saveSession(data.token);
+  saveToken(data.token);
   return data;
 }
 
