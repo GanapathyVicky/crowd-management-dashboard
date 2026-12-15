@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/auth-context";
+import { SiteProvider } from "@/components/site-provider";
 
 const navigation = [
   {
@@ -134,14 +135,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     }
   }, [isReady, token, router]);
 
-  if (!isReady || !token) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-        <p>Loading...</p>
-      </main>
-    );
-  }
-
+  const isAuthenticated = isReady && Boolean(token);
   const activePage =
     navigation.find((item) => item.href === pathname)?.label ?? "Overview";
 
@@ -151,79 +145,81 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900">
-      <aside className="hidden w-64 shrink-0 lg:block">
-        <Sidebar />
-      </aside>
-
-      {menuOpen ? (
-        <button
-          type="button"
-          aria-label="Close navigation menu"
-          onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden"
-        />
-      ) : null}
-
-      {menuOpen ? (
-        <aside className="fixed inset-y-0 left-0 z-50 w-64 lg:hidden">
-          <Sidebar
-            onNavigate={() => setMenuOpen(false)}
-            onClose={() => setMenuOpen(false)}
-          />
+    <SiteProvider enabled={isAuthenticated}>
+      <div className="flex min-h-screen bg-slate-100 text-slate-900">
+        <aside className="hidden w-64 shrink-0 lg:block">
+          <Sidebar />
         </aside>
-      ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open navigation menu"
-              aria-expanded={menuOpen}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 lg:hidden"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-                aria-hidden="true"
+        {menuOpen ? (
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden"
+          />
+        ) : null}
+
+        {menuOpen ? (
+          <aside className="fixed inset-y-0 left-0 z-50 w-64 lg:hidden">
+            <Sidebar
+              onNavigate={() => setMenuOpen(false)}
+              onClose={() => setMenuOpen(false)}
+            />
+          </aside>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={menuOpen}
+                className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 lg:hidden"
               >
-                <path
-                  strokeLinecap="round"
-                  d="M4 7h16M4 12h16M4 17h16"
-                />
-              </svg>
-            </button>
-            <div className="min-w-0">
-              <p className="truncate text-xs uppercase tracking-wide text-slate-500">
-                Crowd management
-              </p>
-              <h1 className="truncate text-base font-semibold sm:text-lg">
-                {activePage}
-              </h1>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    d="M4 7h16M4 12h16M4 17h16"
+                  />
+                </svg>
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-xs uppercase tracking-wide text-slate-500">
+                  Crowd management
+                </p>
+                <h1 className="truncate text-base font-semibold sm:text-lg">
+                  {activePage}
+                </h1>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 sm:flex">
-              CM
+            <div className="flex items-center gap-3">
+              <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 sm:flex">
+                CM
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-200 sm:px-4"
+              >
+                Logout
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-200 sm:px-4"
-            >
-              Logout
-            </button>
-          </div>
-        </header>
+          </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
+          <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
+        </div>
       </div>
-    </div>
+    </SiteProvider>
   );
 }
