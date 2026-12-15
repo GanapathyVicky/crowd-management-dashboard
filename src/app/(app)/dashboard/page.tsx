@@ -1,8 +1,12 @@
 "use client";
 
 import { useAuth } from "@/auth/auth-context";
+import OccupancyChart from "@/components/occupancy-chart";
 import { useSite } from "@/components/site-provider";
-import { useDashboardData } from "@/hooks/use-dashboard-data";
+import {
+  useComparisonData,
+  useOccupancyData,
+} from "@/hooks/use-dashboard-data";
 
 type ChangeDirection = "up" | "down" | "flat";
 
@@ -135,6 +139,7 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
+      <div className="h-[364px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
     </main>
   );
 }
@@ -187,6 +192,23 @@ function DashboardEmpty({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function ComparisonError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm font-medium text-rose-800">
+        Unable to load footfall and dwell data.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-200"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const { isReady, token } = useAuth();
   const {
@@ -196,7 +218,8 @@ export default function DashboardPage() {
     error: sitesError,
     retry: retrySites,
   } = useSite();
-  const { data, status, error, retry } = useDashboardData(site);
+  const occupancy = useOccupancyData(site);
+  const comparison = useComparisonData(site);
 
   if (!isReady || !token) {
     return <DashboardSkeleton />;
@@ -214,24 +237,24 @@ export default function DashboardPage() {
     return <DashboardEmpty onRetry={retrySites} />;
   }
 
-  if (status === "idle" || status === "loading") {
-    return <DashboardSkeleton />;
-  }
+  const latestOccupancyBucket =
+    occupancy.buckets[occupancy.buckets.length - 1];
+  const liveOccupancy = latestOccupancyBucket?.avg ?? null;
+  const comparisonLoading =
+    comparison.status === "idle" || comparison.status === "loading";
 
-  if (status === "error" || !data) {
-    return (
-      <DashboardError
-        message={error ?? "Unable to load dashboard data."}
-        onRetry={retry}
-      />
-    );
-  }
-
-  const footfallChange = calculateChange(
-    data.footfallToday,
-    data.footfallYesterday,
-  );
-  const dwellChange = calculateChange(data.dwellToday, data.dwellYesterday);
+  const footfallChange = comparison.data
+    ? calculateChange(
+        comparison.data.footfallToday,
+        comparison.data.footfallYesterday,
+      )
+    : undefined;
+  const dwellChange = comparison.data
+    ? calculateChange(
+        comparison.data.dwellToday,
+        comparison.data.dwellYesterday,
+      )
+    : undefined;
 
   return (
     <main className="space-y-6">
@@ -249,31 +272,75 @@ export default function DashboardPage() {
         </p>
       </div>
 
+      {comparison.status === "error" ? (
+        <ComparisonError onRetry={comparison.retry} />
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
           title="Live Occupancy"
           value={
-            data.liveOccupancy === null ? "No data" : formatNumber(data.liveOccupancy)
+            occupancy.status === "idle" || occupancy.status === "loading"
+              ? "..."
+              : occupancy.status === "error" || liveOccupancy === null
+                ? "No data"
+                : formatNumber(liveOccupancy)
           }
           hint={
-            data.liveOccupancy === null
-              ? "No hourly occupancy data yet"
-              : "Latest hourly average"
+            occupancy.status === "idle" || occupancy.status === "loading"
+              ? "Loading occupancy..."
+              : occupancy.status === "error"
+                ? "Data unavailable"
+                : liveOccupancy === null
+                  ? "No hourly occupancy data yet"
+                  : "Latest hourly average"
           }
         />
         <MetricCard
           title="Today's Footfall"
-          value={formatNumber(data.footfallToday)}
-          hint="vs same time yesterday"
+          value={
+            comparisonLoading
+              ? "..."
+              : comparison.data
+                ? formatNumber(comparison.data.footfallToday)
+                : "—"
+          }
+          hint={
+            comparisonLoading
+              ? "Loading..."
+              : comparison.status === "error"
+                ? "Data unavailable"
+                : "vs same time yesterday"
+          }
           change={footfallChange}
         />
         <MetricCard
           title="Average Dwell Time"
-          value={`${formatNumber(data.dwellToday)} min`}
-          hint="vs same time yesterday"
+          value={
+            comparisonLoading
+              ? "..."
+              : comparison.data
+                ? `${formatNumber(comparison.data.dwellToday)} min`
+                : "—"
+          }
+          hint={
+            comparisonLoading
+              ? "Loading..."
+              : comparison.status === "error"
+                ? "Data unavailable"
+                : "vs same time yesterday"
+          }
           change={dwellChange}
         />
       </div>
+
+      <OccupancyChart
+        buckets={occupancy.buckets}
+        timezone={site.timezone}
+        status={occupancy.status}
+        error={occupancy.error}
+        onRetry={occupancy.retry}
+      />
     </main>
   );
 }

@@ -3,21 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { getDwell, getFootfall, getOccupancy } from "@/lib/api/client";
 import { getDashboardRanges } from "@/lib/time-ranges";
-import type { Site } from "@/types/api";
+import type { OccupancyBucket, Site } from "@/types/api";
 
-export interface DashboardData {
-  liveOccupancy: number | null;
+export type SectionStatus = "idle" | "loading" | "ready" | "error";
+
+export interface ComparisonData {
   footfallToday: number;
   footfallYesterday: number;
   dwellToday: number;
   dwellYesterday: number;
 }
 
-type DashboardStatus = "idle" | "loading" | "ready" | "error";
-
-export function useDashboardData(site: Site | null) {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [status, setStatus] = useState<DashboardStatus>("idle");
+export function useOccupancyData(site: Site | null) {
+  const [buckets, setBuckets] = useState<OccupancyBucket[]>([]);
+  const [status, setStatus] = useState<SectionStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -30,11 +29,52 @@ export function useDashboardData(site: Site | null) {
       .then(() => {
         setStatus("loading");
         setError(null);
+        return getOccupancy(getDashboardRanges(site.siteId, site.timezone).today);
+      })
+      .then((response) => {
+        if (!active) return;
+        setBuckets(response.buckets);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setBuckets([]);
+        setError("Unable to load occupancy data.");
+        setStatus("error");
+      });
 
+    return () => {
+      active = false;
+    };
+  }, [site, reloadKey]);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  return { buckets, status, error, retry };
+}
+
+export function useComparisonData(site: Site | null) {
+  const [data, setData] = useState<ComparisonData | null>(null);
+  const [status, setStatus] = useState<SectionStatus>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!site) return;
+
+    let active = true;
+
+    Promise.resolve()
+      .then(() => {
+        setStatus("loading");
+        setError(null);
         const ranges = getDashboardRanges(site.siteId, site.timezone);
 
         return Promise.all([
-          getOccupancy(ranges.today),
           getFootfall(ranges.today),
           getFootfall(ranges.yesterday),
           getDwell(ranges.today),
@@ -42,19 +82,10 @@ export function useDashboardData(site: Site | null) {
         ]);
       })
       .then(
-        ([
-          occupancy,
-          footfallToday,
-          footfallYesterday,
-          dwellToday,
-          dwellYesterday,
-        ]) => {
+        ([footfallToday, footfallYesterday, dwellToday, dwellYesterday]) => {
           if (!active) return;
 
-          const latestBucket = occupancy.buckets[occupancy.buckets.length - 1];
-
           setData({
-            liveOccupancy: latestBucket ? latestBucket.avg : null,
             footfallToday: footfallToday.footfall,
             footfallYesterday: footfallYesterday.footfall,
             dwellToday: dwellToday.avgDwellMinutes,
@@ -66,7 +97,7 @@ export function useDashboardData(site: Site | null) {
       .catch(() => {
         if (!active) return;
         setData(null);
-        setError("Unable to load dashboard data.");
+        setError("Unable to load footfall and dwell data.");
         setStatus("error");
       });
 
