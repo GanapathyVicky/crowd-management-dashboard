@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: "https://hiring-dev.internal.kloudspot.com/api/:path*",
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
