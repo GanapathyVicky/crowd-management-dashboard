@@ -156,7 +156,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     return () => {
       socket.off("alert", onAlert);
     };
-  }, []);
+  }, [openAlerts]);
 
   useEffect(() => {
     if (!isReady) return;
