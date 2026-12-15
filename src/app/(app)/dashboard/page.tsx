@@ -1,10 +1,12 @@
 "use client";
 
 import { useAuth } from "@/auth/auth-context";
+import DemographicsCharts from "@/components/demographics-charts";
 import OccupancyChart from "@/components/occupancy-chart";
 import { useSite } from "@/components/site-provider";
 import {
   useComparisonData,
+  useDemographicsData,
   useOccupancyData,
 } from "@/hooks/use-dashboard-data";
 
@@ -220,6 +222,7 @@ export default function DashboardPage() {
   } = useSite();
   const occupancy = useOccupancyData(site);
   const comparison = useComparisonData(site);
+  const demographics = useDemographicsData(site);
 
   if (!isReady || !token) {
     return <DashboardSkeleton />;
@@ -340,6 +343,14 @@ export default function DashboardPage() {
         status={occupancy.status}
         error={occupancy.error}
         onRetry={occupancy.retry}
+      />
+
+      <DemographicsCharts
+        buckets={demographics.buckets}
+        timezone={site.timezone}
+        status={demographics.status}
+        error={demographics.error}
+        onRetry={demographics.retry}
       />
     </main>
   );
