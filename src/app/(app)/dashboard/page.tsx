@@ -1,6 +1,8 @@
 "use client";
 
+import { useMemo } from "react";
 import { useAuth } from "@/auth/auth-context";
+import AlertsPanel from "@/components/alerts-panel";
 import DemographicsCharts from "@/components/demographics-charts";
 import OccupancyChart from "@/components/occupancy-chart";
 import { useSite } from "@/components/site-provider";
@@ -9,6 +11,7 @@ import {
   useDemographicsData,
   useOccupancyData,
 } from "@/hooks/use-dashboard-data";
+import { useLiveOccupancy } from "@/hooks/use-live-occupancy";
 
 type ChangeDirection = "up" | "down" | "flat";
 
@@ -223,6 +226,15 @@ export default function DashboardPage() {
   const occupancy = useOccupancyData(site);
   const comparison = useComparisonData(site);
   const demographics = useDemographicsData(site);
+  const liveBuckets = useLiveOccupancy(site);
+  const mergedBuckets = useMemo(
+    () =>
+      [...occupancy.buckets, ...liveBuckets].sort(
+        (a, b) => a.utc - b.utc,
+      ),
+    [occupancy.buckets, liveBuckets],
+  );
+  const liveOccupancy = liveBuckets[liveBuckets.length - 1]?.avg ?? null;
 
   if (!isReady || !token) {
     return <DashboardSkeleton />;
@@ -240,9 +252,8 @@ export default function DashboardPage() {
     return <DashboardEmpty onRetry={retrySites} />;
   }
 
-  const latestOccupancyBucket =
-    occupancy.buckets[occupancy.buckets.length - 1];
-  const liveOccupancy = latestOccupancyBucket?.avg ?? null;
+  const latestOccupancyBucket = mergedBuckets[mergedBuckets.length - 1];
+  const cardOccupancy = liveOccupancy ?? latestOccupancyBucket?.avg ?? null;
   const comparisonLoading =
     comparison.status === "idle" || comparison.status === "loading";
 
@@ -285,18 +296,22 @@ export default function DashboardPage() {
           value={
             occupancy.status === "idle" || occupancy.status === "loading"
               ? "..."
-              : occupancy.status === "error" || liveOccupancy === null
+              : occupancy.status === "error" && cardOccupancy === null
                 ? "No data"
-                : formatNumber(liveOccupancy)
+                : cardOccupancy === null
+                  ? "No data"
+                  : formatNumber(cardOccupancy)
           }
           hint={
             occupancy.status === "idle" || occupancy.status === "loading"
               ? "Loading occupancy..."
-              : occupancy.status === "error"
+              : occupancy.status === "error" && liveOccupancy === null
                 ? "Data unavailable"
-                : liveOccupancy === null
-                  ? "No hourly occupancy data yet"
-                  : "Latest hourly average"
+                : liveOccupancy !== null
+                  ? "Live update"
+                  : cardOccupancy === null
+                    ? "No hourly occupancy data yet"
+                    : "Latest hourly average"
           }
         />
         <MetricCard
@@ -338,12 +353,14 @@ export default function DashboardPage() {
       </div>
 
       <OccupancyChart
-        buckets={occupancy.buckets}
+        buckets={mergedBuckets}
         timezone={site.timezone}
-        status={occupancy.status}
+        status={liveBuckets.length > 0 ? "ready" : occupancy.status}
         error={occupancy.error}
         onRetry={occupancy.retry}
       />
+
+      <AlertsPanel />
 
       <DemographicsCharts
         buckets={demographics.buckets}

@@ -6,6 +6,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/auth-context";
 import { SiteProvider } from "@/components/site-provider";
+import {
+  ConnectionStatus,
+  SocketProvider,
+} from "@/components/socket-provider";
 
 const navigation = [
   {
@@ -146,7 +150,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <SiteProvider enabled={isAuthenticated}>
-      <div className="flex min-h-screen bg-slate-100 text-slate-900">
+      <SocketProvider>
+        <div className="flex min-h-screen bg-slate-100 text-slate-900">
         <aside className="hidden w-64 shrink-0 lg:block">
           <Sidebar />
         </aside>
@@ -204,6 +209,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex items-center gap-3">
+              <ConnectionStatus />
               <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 sm:flex">
                 CM
               </div>
@@ -220,6 +226,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
         </div>
       </div>
+      </SocketProvider>
     </SiteProvider>
   );
 }
