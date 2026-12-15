@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -12,8 +13,10 @@ import { getSites } from "@/lib/api/client";
 import type { Site } from "@/types/api";
 
 interface SiteContextValue {
+  sites: Site[];
   site: Site | null;
   siteId: string | null;
+  selectSite: (siteId: string) => void;
   isLoading: boolean;
   isEmpty: boolean;
   error: string | null;
@@ -29,7 +32,8 @@ export function SiteProvider({
   children: ReactNode;
   enabled?: boolean;
 }) {
-  const [site, setSite] = useState<Site | null>(null);
+  const [sites, setSites] = useState<Site[]>([]);
+  const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEmpty, setIsEmpty] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,23 +45,30 @@ export function SiteProvider({
     let active = true;
 
     getSites()
-      .then((sites) => {
+      .then((loadedSites) => {
         if (!active) return;
 
-        if (sites.length === 0) {
-          setSite(null);
+        if (loadedSites.length === 0) {
+          setSites([]);
+          setSelectedSiteId(null);
           setIsEmpty(true);
           setError(null);
           return;
         }
 
-        setSite(sites[0]);
+        setSites(loadedSites);
+        setSelectedSiteId((current) =>
+          current && loadedSites.some((item) => item.siteId === current)
+            ? current
+            : loadedSites[0].siteId,
+        );
         setIsEmpty(false);
         setError(null);
       })
       .catch(() => {
         if (!active) return;
-        setSite(null);
+        setSites([]);
+        setSelectedSiteId(null);
         setIsEmpty(false);
         setError("Unable to load sites.");
       })
@@ -77,11 +88,22 @@ export function SiteProvider({
     setReloadKey((key) => key + 1);
   }, []);
 
+  const selectSite = useCallback((nextSiteId: string) => {
+    setSelectedSiteId(nextSiteId);
+  }, []);
+
+  const site = useMemo(() => {
+    if (sites.length === 0) return null;
+    return sites.find((item) => item.siteId === selectedSiteId) ?? sites[0];
+  }, [sites, selectedSiteId]);
+
   return (
     <SiteContext.Provider
       value={{
+        sites,
         site,
         siteId: site?.siteId ?? null,
+        selectSite,
         isLoading,
         isEmpty,
         error,

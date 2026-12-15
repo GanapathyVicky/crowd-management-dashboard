@@ -12,8 +12,6 @@ import type {
   LoginRequest,
   LoginResponse,
   OccupancyResponse,
-  SimStartResponse,
-  SimStopResponse,
   Site,
 } from "@/types/api";
 
@@ -72,13 +70,6 @@ export async function getSites(): Promise<Site[]> {
   return data;
 }
 
-export async function getSite(siteId: string): Promise<Site> {
-  const { data } = await apiClient.get<Site>(
-    `sites/${encodeURIComponent(siteId)}`,
-  );
-  return data;
-}
-
 export async function getFootfall(
   body: AnalyticsRequest,
 ): Promise<FootfallResponse> {
@@ -124,15 +115,5 @@ export async function getEntries(
     "analytics/entry-exit",
     body,
   );
-  return data;
-}
-
-export async function startSimulation(): Promise<SimStartResponse> {
-  const { data } = await apiClient.get<SimStartResponse>("sim/start");
-  return data;
-}
-
-export async function stopSimulation(): Promise<SimStopResponse> {
-  const { data } = await apiClient.get<SimStopResponse>("sim/stop");
   return data;
 }

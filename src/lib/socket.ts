@@ -2,6 +2,7 @@
 
 import { io } from "socket.io-client";
 import type { Socket } from "socket.io-client";
+import { readToken } from "@/auth/session";
 
 let socket: Socket | null = null;
 
@@ -21,7 +22,18 @@ export function getSocket(): Socket | null {
 }
 
 export function connectSocket(): void {
-  getSocket()?.connect();
+  const socket = getSocket();
+  if (!socket) return;
+
+  const token = readToken();
+  socket.auth = token
+    ? { token, Authorization: `Bearer ${token}` }
+    : {};
+
+  if (socket.connected) {
+    socket.disconnect();
+  }
+  socket.connect();
 }
 
 export function disconnectSocket(): void {

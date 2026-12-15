@@ -92,9 +92,3 @@ export interface EntryExitResponse {
   pageSize: number;
   records: EntryExitRecord[];
 }
-
-export interface SimStartResponse {
-  message: string;
-}
-
-export type SimStopResponse = unknown;

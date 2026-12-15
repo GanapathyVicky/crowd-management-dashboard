@@ -1,4 +1,5 @@
 export interface AlertEvent {
+  eventId?: string;
   action: string;
   zone: string;
   site: string;
@@ -6,7 +7,8 @@ export interface AlertEvent {
 }
 
 export interface AlertItem extends AlertEvent {
-  id: number;
+  id: string;
+  receivedAt: number;
 }
 
 export interface LiveOccupancyEvent {

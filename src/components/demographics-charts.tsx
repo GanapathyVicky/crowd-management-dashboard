@@ -39,12 +39,12 @@ interface DonutDatum {
 }
 
 const GENDERS: Gender[] = [
-  { key: "male", label: "Male", color: "#6366f1" },
-  { key: "female", label: "Female", color: "#ec4899" },
+  { key: "male", label: "Male", color: "#3b8d8b" },
+  { key: "female", label: "Female", color: "#8fd3cf" },
 ];
 
 function formatLocalTime(utc: number, timezone: string) {
-  return DateTime.fromMillis(utc, { zone: timezone }).toFormat("HH:mm");
+  return DateTime.fromMillis(utc, { zone: timezone }).toFormat("H:mm");
 }
 
 function formatValue(value: number) {
@@ -61,12 +61,12 @@ function ChartCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+    <section className="rounded-xl border border-slate-200/80 bg-white p-5">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-[15px] font-semibold text-slate-800">{title}</h2>
         <p className="text-xs text-slate-500">{subtitle}</p>
       </div>
-      <div className="mt-5">{children}</div>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
@@ -91,9 +91,7 @@ function GenderLegend() {
 }
 
 function ChartSkeleton() {
-  return (
-    <div className="h-[260px] animate-pulse rounded-xl bg-slate-100" />
-  );
+  return <div className="h-[260px] animate-pulse rounded-xl bg-slate-100" />;
 }
 
 function ChartMessage({
@@ -110,7 +108,7 @@ function ChartMessage({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
+          className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-500"
         >
           Try again
         </button>
@@ -171,159 +169,176 @@ export default function DemographicsCharts({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <ChartCard
-        title="Male vs Female"
-        subtitle="Share of counted people today"
-      >
-        {state ?? (
-          <>
-            <div
-              className="relative h-[260px] w-full min-w-0"
-              role="img"
-              aria-label="Male versus female donut chart"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={68}
-                    outerRadius={104}
-                    paddingAngle={3}
-                    cornerRadius={6}
-                    stroke="none"
-                    isAnimationActive={false}
-                  >
-                    {donutData.map((item) => (
-                      <Cell key={item.name} fill={item.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      const item = payload?.[0]?.payload as
-                        | DonutDatum
-                        | undefined;
+    <section className="space-y-3">
+      <h2 className="text-[15px] font-semibold text-slate-800">Demographics</h2>
 
-                      if (!active || !item) return null;
-
-                      return (
-                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-lg">
-                          <p className="text-xs text-slate-500">{item.name}</p>
-                          <p className="mt-1 text-sm font-semibold text-slate-900">
-                            {formatValue(item.value)} people
-                          </p>
-                        </div>
-                      );
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-semibold text-slate-900">
-                  {formatValue(total)}
-                </span>
-                <span className="text-xs text-slate-500">Total</span>
-              </div>
-            </div>
-            <GenderLegend />
-          </>
-        )}
-      </ChartCard>
-
-      <ChartCard
-        title="Male vs Female Over Time"
-        subtitle={`Hourly counts · local time (${timezone})`}
-      >
-        {state ?? (
-          <>
-            <div
-              className="h-[260px] w-full min-w-0"
-              role="img"
-              aria-label="Male versus female time-series chart"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={series}
-                  margin={{ top: 10, right: 8, bottom: 0, left: 0 }}
-                >
-                  <CartesianGrid
-                    stroke="#e2e8f0"
-                    strokeDasharray="3 3"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="time"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#64748b", fontSize: 12 }}
-                    minTickGap={24}
-                    interval="preserveStartEnd"
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#64748b", fontSize: 12 }}
-                    tickFormatter={(value: number) => formatValue(value)}
-                    width={44}
-                  />
-                  <Tooltip
-                    cursor={{ stroke: "#a5b4fc", strokeWidth: 1 }}
-                    content={({ active, payload }) => {
-                      const point = payload?.[0]?.payload as
-                        | DemographicsPoint
-                        | undefined;
-
-                      if (!active || !point) return null;
-
-                      return (
-                        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-lg">
-                          <p className="text-xs text-slate-500">{point.time}</p>
-                          <div className="mt-2 space-y-1">
-                            {GENDERS.map((gender) => (
-                              <div
-                                key={gender.key}
-                                className="flex items-center gap-2 text-xs text-slate-600"
-                              >
-                                <span
-                                  className="h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: gender.color }}
-                                />
-                                <span>{gender.label}</span>
-                                <span className="ml-auto font-semibold text-slate-900">
-                                  {formatValue(point[gender.key])}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                  {GENDERS.map((gender) => (
-                    <Area
-                      key={gender.key}
-                      type="monotone"
-                      dataKey={gender.key}
-                      stroke={gender.color}
-                      fill={gender.color}
-                      fillOpacity={0.12}
-                      strokeWidth={2}
-                      dot={false}
-                      activeDot={{ r: 4, fill: gender.color }}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard
+          title="Chart of Demographics"
+          subtitle="Share of counted people today"
+        >
+          {state ?? (
+            <>
+              <div
+                className="relative h-[260px] w-full min-w-0"
+                role="img"
+                aria-label="Male versus female donut chart"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={68}
+                      outerRadius={104}
+                      paddingAngle={3}
+                      cornerRadius={6}
+                      stroke="none"
                       isAnimationActive={false}
+                    >
+                      {donutData.map((item) => (
+                        <Cell key={item.name} fill={item.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        const item = payload?.[0]?.payload as
+                          | DonutDatum
+                          | undefined;
+
+                        if (!active || !item) return null;
+
+                        return (
+                          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
+                            <p className="text-xs text-slate-500">{item.name}</p>
+                            <p className="mt-1 text-sm font-semibold text-slate-900">
+                              {formatValue(item.value)} people
+                            </p>
+                          </div>
+                        );
+                      }}
                     />
-                  ))}
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-            <GenderLegend />
-          </>
-        )}
-      </ChartCard>
-    </div>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-xs text-slate-500">Total Crowd</span>
+                  <span className="text-2xl font-bold text-slate-900">
+                    {formatValue(total)}
+                  </span>
+                </div>
+              </div>
+              <GenderLegend />
+            </>
+          )}
+        </ChartCard>
+
+        <ChartCard
+          title="Demographics Analysis"
+          subtitle={`Hourly counts · local time (${timezone})`}
+        >
+          {state ?? (
+            <>
+              <div
+                className="h-[260px] w-full min-w-0"
+                role="img"
+                aria-label="Male versus female time-series chart"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={series}
+                    margin={{ top: 10, right: 12, bottom: 20, left: 10 }}
+                  >
+                    <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="time"
+                      axisLine={{ stroke: "#e2e8f0" }}
+                      tickLine={false}
+                      tick={{ fill: "#64748b", fontSize: 12 }}
+                      minTickGap={24}
+                      interval="preserveStartEnd"
+                      label={{
+                        value: "Time",
+                        position: "insideBottom",
+                        offset: -12,
+                        fill: "#475569",
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    />
+                    <YAxis
+                      axisLine={{ stroke: "#e2e8f0" }}
+                      tickLine={false}
+                      tick={{ fill: "#64748b", fontSize: 12 }}
+                      tickFormatter={(value: number) => formatValue(value)}
+                      width={48}
+                      label={{
+                        value: "Count",
+                        angle: -90,
+                        position: "insideLeft",
+                        offset: 2,
+                        fill: "#475569",
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    />
+                    <Tooltip
+                      cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
+                      content={({ active, payload }) => {
+                        const point = payload?.[0]?.payload as
+                          | DemographicsPoint
+                          | undefined;
+
+                        if (!active || !point) return null;
+
+                        return (
+                          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
+                            <p className="text-xs text-slate-500">{point.time}</p>
+                            <div className="mt-2 space-y-1">
+                              {GENDERS.map((gender) => (
+                                <div
+                                  key={gender.key}
+                                  className="flex items-center gap-2 text-xs text-slate-600"
+                                >
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: gender.color }}
+                                  />
+                                  <span>{gender.label}</span>
+                                  <span className="ml-auto font-semibold text-slate-900">
+                                    {formatValue(point[gender.key])}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                    {GENDERS.map((gender) => (
+                      <Area
+                        key={gender.key}
+                        type="monotone"
+                        dataKey={gender.key}
+                        stroke={gender.color}
+                        fill={gender.color}
+                        fillOpacity={0.14}
+                        strokeWidth={2}
+                        dot={false}
+                        activeDot={{ r: 4, fill: gender.color }}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+              <GenderLegend />
+            </>
+          )}
+        </ChartCard>
+      </div>
+    </section>
   );
 }

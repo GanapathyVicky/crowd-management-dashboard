@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
 import { getSocket } from "@/lib/socket";
 import type { OccupancyBucket, Site } from "@/types/api";
-import type { LiveOccupancyEvent } from "@/types/socket";
 
 export function useLiveOccupancy(site: Site | null) {
   const [buckets, setBuckets] = useState<OccupancyBucket[]>([]);
@@ -23,9 +22,17 @@ export function useLiveOccupancy(site: Site | null) {
     const onLiveOccupancy = (payload: unknown) => {
       if (!payload || typeof payload !== "object") return;
 
-      const event = payload as Partial<LiveOccupancyEvent>;
+      const event = payload as Record<string, unknown>;
+      const avg =
+        typeof event.avg === "number"
+          ? event.avg
+          : typeof event.siteOccupancy === "number"
+            ? event.siteOccupancy
+            : typeof event.zoneOccupancy === "number"
+              ? event.zoneOccupancy
+              : null;
 
-      if (typeof event.avg !== "number" || !Number.isFinite(event.avg)) return;
+      if (avg === null || !Number.isFinite(avg)) return;
 
       const matchesSite = event.siteId === site.siteId;
       const matchesZone =
@@ -33,11 +40,11 @@ export function useLiveOccupancy(site: Site | null) {
 
       if (!matchesSite && !matchesZone) return;
 
-      const utc = Date.now();
+      const utc = typeof event.ts === "number" ? event.ts : Date.now();
       const bucket: OccupancyBucket = {
         utc,
         local: DateTime.fromMillis(utc, { zone: site.timezone }).toFormat("HH:mm"),
-        avg: event.avg,
+        avg,
       };
 
       setBuckets((current) => [...current, bucket].slice(-24));

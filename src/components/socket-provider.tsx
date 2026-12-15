@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -18,11 +19,20 @@ import {
 } from "@/lib/socket";
 import type { AlertEvent, AlertItem } from "@/types/socket";
 
-export type SocketStatus = "connected" | "connecting" | "disconnected";
+export type SocketStatus =
+  | "connected"
+  | "connecting"
+  | "disconnected"
+  | "unconfigured";
 
 interface SocketContextValue {
   status: SocketStatus;
   alerts: AlertItem[];
+  retry: () => void;
+  alertsOpen: boolean;
+  openAlerts: () => void;
+  closeAlerts: () => void;
+  toggleAlerts: () => void;
 }
 
 const SocketContext = createContext<SocketContextValue | null>(null);
@@ -30,22 +40,39 @@ const SocketContext = createContext<SocketContextValue | null>(null);
 function normalizeAlert(payload: unknown): AlertEvent | null {
   if (!payload || typeof payload !== "object") return null;
 
-  const value = payload as Partial<AlertEvent>;
+  const value = payload as Record<string, unknown>;
+  const action =
+    typeof value.action === "string"
+      ? value.action
+      : typeof value.direction === "string"
+        ? value.direction
+        : null;
+  const zone =
+    typeof value.zone === "string"
+      ? value.zone
+      : typeof value.zoneName === "string"
+        ? value.zoneName
+        : null;
+  const site =
+    typeof value.site === "string"
+      ? value.site
+      : typeof value.siteName === "string"
+        ? value.siteName
+        : null;
+  const severity = typeof value.severity === "string" ? value.severity : null;
+  const eventId =
+    typeof value.eventId === "string" && value.eventId
+      ? value.eventId
+      : undefined;
 
-  if (
-    typeof value.action !== "string" ||
-    typeof value.zone !== "string" ||
-    typeof value.site !== "string" ||
-    typeof value.severity !== "string"
-  ) {
-    return null;
-  }
+  if (!action || !zone || !site || !severity) return null;
 
   return {
-    action: value.action,
-    zone: value.zone,
-    site: value.site,
-    severity: value.severity,
+    action,
+    zone,
+    site,
+    severity,
+    ...(eventId ? { eventId } : {}),
   };
 }
 
@@ -54,6 +81,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SocketStatus>("disconnected");
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const alertId = useRef(0);
+  const seenAlertIds = useRef<Set<string>>(new Set());
+  const [alertsOpen, setAlertsOpen] = useState(false);
+
+  const openAlerts = useCallback(() => setAlertsOpen(true), []);
+  const closeAlerts = useCallback(() => setAlertsOpen(false), []);
+  const toggleAlerts = useCallback(() => setAlertsOpen((prev) => !prev), []);
 
   useEffect(() => {
     const socket = getSocket();
@@ -85,13 +118,37 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       if (!event) return;
 
+      // Capture the id and timestamp now, before setAlerts. Reading
+      // alertId.current inside the updater made batched events reuse
+      // the latest value, producing duplicate React keys.
+      const receivedAt = Date.now();
       alertId.current += 1;
+      const id = event.eventId ?? `${receivedAt}-${alertId.current}`;
+
+      if (seenAlertIds.current.has(id)) return;
+      seenAlertIds.current.add(id);
+      while (seenAlertIds.current.size > 200) {
+        const oldest = seenAlertIds.current.values().next().value;
+        if (!oldest) break;
+        seenAlertIds.current.delete(oldest);
+      }
+
       setAlerts((current) =>
-        [{ ...event, id: alertId.current }, ...current].slice(0, 20),
+        current.some((alert) => alert.id === id)
+          ? current
+          : [{ ...event, id, receivedAt }, ...current].slice(0, 20),
       );
-      toast(`${event.action} · ${event.zone}`, {
-        description: `${event.site} · ${event.severity}`,
-      });
+      // Routine entry/exit events arrive every second while the
+      // simulation runs. They still land in the bell drawer and the
+      // Recent Alerts panel, but only urgent severities interrupt
+      // with a toast — otherwise notifications repeat forever.
+      const severity = event.severity.toLowerCase();
+      if (severity === "critical" || severity === "high") {
+        toast(`${event.action} · ${event.zone}`, {
+          description: `${event.site} · ${event.severity}`,
+          action: { label: "View", onClick: openAlerts },
+        });
+      }
     };
 
     socket.on("alert", onAlert);
@@ -104,7 +161,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isReady) return;
 
-    if (!token || !getSocket()) {
+    if (!getSocket()) {
+      disconnectSocket();
+      queueMicrotask(() => setStatus("unconfigured"));
+      return;
+    }
+
+    if (!token) {
       disconnectSocket();
       queueMicrotask(() => setStatus("disconnected"));
       return;
@@ -120,7 +183,25 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo(() => ({ status, alerts }), [status, alerts]);
+  const retry = useCallback(() => {
+    if (!getSocket()) return;
+
+    queueMicrotask(() => setStatus("connecting"));
+    connectSocket();
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      status,
+      alerts,
+      retry,
+      alertsOpen,
+      openAlerts,
+      closeAlerts,
+      toggleAlerts,
+    }),
+    [status, alerts, retry, alertsOpen, openAlerts, closeAlerts, toggleAlerts],
+  );
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
 }
@@ -142,23 +223,26 @@ export function ConnectionStatus() {
     connected: "Live",
     connecting: "Connecting",
     disconnected: "Offline",
+    unconfigured: "Live off",
   };
 
   const styles: Record<SocketStatus, string> = {
     connected: "bg-emerald-50 text-emerald-700",
     connecting: "bg-amber-50 text-amber-700",
     disconnected: "bg-slate-100 text-slate-600",
+    unconfigured: "bg-slate-100 text-slate-500",
   };
 
   const dots: Record<SocketStatus, string> = {
     connected: "bg-emerald-500",
     connecting: "bg-amber-500",
     disconnected: "bg-slate-400",
+    unconfigured: "bg-slate-300",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+      className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
       aria-live="polite"
     >
       <span className={`h-2 w-2 rounded-full ${dots[status]}`} />
